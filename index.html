@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>GTNH Healing Axe Texture Pack Builder</title>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+	<style>
+		:root,
+		* {
+			--color-bw-base: oklch(35% 0 0);
+			--color-bw1: color-mix(in oklch, var(--color-bw-base) 0%, white 100%);
+			--color-bw2: color-mix(in oklch, var(--color-bw-base) 50%, white 50%);
+			--color-bw3: color-mix(in oklch, var(--color-bw-base) 67%, white 33%);
+			--color-bw4: var(--color-bw-base);
+			--color-bw5: color-mix(in oklch, var(--color-bw-base) 67%, black 33%);
+			--color-bw6: color-mix(in oklch, var(--color-bw-base) 50%, black 50%);
+			--color-bw7: color-mix(in oklch, var(--color-bw-base) 0%, black 100%);
+
+			--color-bg1: var(--color-bw1);
+			--color-bg2: var(--color-bw2);
+			--color-bg3: var(--color-bw3);
+			--color-bg4: var(--color-bw4);
+			--color-bg5: var(--color-bw5);
+			--color-bg6: var(--color-bw6);
+			--color-bg7: var(--color-bw7);
+
+			--color-tx1: var(--color-bw1);
+			--color-tx2: var(--color-bw2);
+			--color-tx3: var(--color-bw3);
+
+			font-family: "JetBrainsMono", monospace;
+			margin: 0;
+			padding: 0;
+
+			background: inherit;
+			color: inherit;
+			text-shadow: 0.15em 0.1em 0 var(--color-bg7);
+
+			scrollbar-width: none;
+			scrollbar-gutter: none;
+
+			outline: none;
+			box-sizing: border-box;
+		}
+
+		html,
+		body {
+			width: 100%;
+			height: 100%;
+
+			background: var(--color-bg7);
+			color: var(--color-tx1);
+
+			overflow: hidden;
+		}
+
+		body {
+			display: flex;
+			flex-direction: column;
+		}
+
+		h1 {
+			text-align: center;
+		}
+
+		i {
+			color: var(--color-tx2);
+		}
+
+		#root {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+
+			flex: 1 1;
+			align-self: center;
+			padding: 0.5rem;
+			width: min(720px, 100%);
+
+			background: var(--color-bg6);
+			overflow: auto;
+		}
+
+		form {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+
+			padding: 0.5rem;
+
+			background: var(--color-bg5);
+			border: var(--color-bg4) solid 2px;
+		}
+
+		label {
+			user-select: none;
+		}
+
+		input[type="text"] {
+			flex: 1 1;
+			background: var(--color-bg6);
+			border: var(--color-bg4) solid 2px;
+			width: 100%;
+
+			font-size: 1rem;
+			padding: 0.5rem;
+			caret-color: var(--color-tx1);
+
+			resize: none;
+		}
+		input[type="text"]:hover {
+			background: var(--color-bg5);
+			border-color: var(--color-bg3);
+		}
+		input[type="text"]:focus {
+			background: var(--color-bg6);
+			border-color: var(--color-bg3);
+		}
+
+		button,
+		#texture::file-selector-button {
+			background: var(--color-bg5);
+			color: var(--color-tx1);
+			border: var(--color-bg4) solid 2px;
+			width: 100%;
+
+			font-size: 1rem;
+			padding: 0.5rem;
+
+			cursor: pointer;
+			outline: none;
+
+			text-decoration: none;
+			user-select: none;
+		}
+		button:hover,
+		#texture::file-selector-button:hover {
+			background: var(--color-bg4);
+			border-color: var(--color-bg3);
+			cursor: pointer;
+
+			box-shadow: 0 0 0.25rem var(--color-bg4);
+		}
+		button:active,
+		#texture::file-selector-button:active {
+			background: var(--color-bg3);
+			border-color: var(--color-bg2);
+		}
+
+		#texture::file-selector-button {
+			margin-top: 0.5rem;
+			width: fit-content !important;
+		}
+
+		textarea {
+			min-height: 12rem;
+			resize: none;
+		}
+
+		#preview {
+			display: none;
+			image-rendering: pixelated;
+			max-width: 256px;
+			max-height: 256px;
+			border: var(--color-bg4) solid 2px ;
+			background:
+				linear-gradient(45deg, var(--color-bg4) 25%, transparent 25%),
+				linear-gradient(-45deg, var(--color-bg4) 25%, transparent 25%),
+				linear-gradient(45deg, transparent 75%, var(--color-bg4) 75%),
+				linear-gradient(-45deg, transparent 75%, var(--color-bg4) 75%);
+			background-size: 16px 16px;
+			background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+		}
+
+		#status {
+			text-align: center;
+		}
+	</style>
+
+	<script>
+		async function makeSquarePng(file) {
+			const image = await createImageBitmap(file);
+			const side = Math.max(image.width, image.height);
+			const canvas = document.createElement("canvas");
+
+			canvas.width = side;
+			canvas.height = side;
+
+			const x = Math.floor((side - image.width) / 2);
+			const y = Math.floor((side - image.height) / 2);
+			const context = canvas.getContext("2d");
+
+			context.clearRect(0, 0, side, side);
+			context.drawImage(image, x, y);
+			image.close();
+
+			return new Promise((resolve, reject) => {
+				canvas.toBlob(blob => {
+					if (blob) {
+						resolve(blob);
+					} else {
+						reject(new Error("Could not create square PNG"));
+					}
+				}, "image/png");
+			});
+		}
+
+		document.addEventListener("DOMContentLoaded", () => {
+			const texture = document.getElementById("texture");
+			const preview = document.getElementById("preview");
+			const form = document.getElementById("form");
+			const status = document.getElementById("status");
+			let preview_url = null;
+
+			texture.addEventListener("change", () => {
+				const file = texture.files[0];
+
+				if (preview_url) {
+					URL.revokeObjectURL(preview_url);
+				}
+
+				preview_url = null;
+				preview.removeAttribute("src");
+				preview.style.display = "none";
+
+				if (!file) {
+					return;
+				}
+
+				if (file.type !== "image/png" && !file.name.toLowerCase().endsWith(".png")) {
+					texture.value = "";
+					return;
+				}
+
+				preview_url = URL.createObjectURL(file);
+				preview.src = preview_url;
+				preview.style.display = "block";
+			});
+
+			form.addEventListener("submit", async (event) => {
+				event.preventDefault();
+
+				status.textContent = "Proccessing image...";
+
+				const file = await makeSquarePng(texture.files[0]);
+
+				if (!file) {
+					status.textContent = "Choose a PNG texture first.";
+					setTimeout(() => status.textContent = "", 5 * 1000);
+					return;
+				}
+
+				if (!window.JSZip) {
+					status.textContent = "Could not load JSZIP. Check your internet connection and reload.";
+					setTimeout(() => status.textContent = "", 5 * 1000);
+					return;
+				}
+
+				const title = document.getElementById("title").value.trim();
+				const description = document.getElementById("description").value.trim();
+
+				const safe_title = (title || "CustomHealingAxePack")
+					.replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_")
+					.replace(/\s+/g, "_");
+
+				const pack_mcmeta = {
+					pack: {
+						pack_format: 1,
+						description: description || title || "Custom Healing Axe texturepack",
+					}
+				};
+
+				try {
+					const zip = new JSZip();
+
+					zip.file("pack.mcmeta", JSON.stringify(pack_mcmeta, null, 4));
+					zip.file("pack.png", file);
+					zip.file("generated.txt", "This texturepack was generated by https://github.com/ZnxTech/HealingAxeCreator");
+					zip.file("assets/extrautils/textures/items/defoliageAxe.png", file);
+					zip.file("assets/extrautils/textures/items/defoliageAxe1.png", file);
+
+					status.textContent = "Building ZIP...";
+
+					const blob = await zip.generateAsync({ type: "blob" });
+					const url = URL.createObjectURL(blob);
+					const link = document.createElement("a");
+
+					link.href = url;
+					link.download = `${safe_title}.zip`;
+					document.body.appendChild(link);
+					link.click();
+					link.remove();
+
+					setTimeout(() => URL.revokeObjectURL(url), 1000);
+					status.textContent = "Your ZIP download should begin shortly.";
+				} catch (error) {
+					console.error(error);
+					status.textContent = "Could not create the ZIP.";
+				}
+
+				setTimeout(() => status.textContent = "", 5 * 1000);
+			});
+		});
+	</script>
+</head>
+<body>
+	<div id="root">
+		<form id="form">
+			<h1>Healing Axe TexturePack Creator</h1>
+			<label for="texture">
+				Healing Axe texture (.png)<br>
+				<i>NOTE: textures will show all transparent colors as opaque ingame.</i><br>
+				<input id="texture" type="file" accept="image/png,.png" required>
+			</label>
+			<img id="preview">
+			<label for="title">
+				Pack title
+				<input id="title" type="text" maxlength="100" value="My Healing Axe Pack" required>
+			</label>
+			<label for="description">
+				Pack description (use § for <a href="https://minecraft.wiki/w/Formatting_codes#Color_codes">coloring</a>)
+				<input id="description" type="text" maxlength="300" value="A custom Healing Axe texture for GTNH.">
+			</label>
+			<p id="status" role="status"></p>
+		</form>
+		<button type="submit" form="form" >Download ZIP</button>
+	</div>
+</body>
+</html>
